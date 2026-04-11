@@ -5,13 +5,12 @@ use oxc_ast::ast::SourceType;
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
 use oxc_semantic::ScopeFlags;
+use walkdir::WalkDir;
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let path = Path::new("test.ts");
-    let source_text = std::fs::read_to_string(path)?;
-    let allocator = Allocator::default();
-    let source_type = SourceType::from_path(path)?;
-    let ret = Parser::new(&allocator, &source_text, source_type).parse();
+fn check_for_file(file: &Path, allocator: &Allocator) -> Result<(), Box<dyn Error>> {
+    let source_text = std::fs::read_to_string(file)?;
+    let source_type = SourceType::from_path(file)?;
+    let ret = Parser::new(allocator, &source_text, source_type).parse();
 
     for error in ret.errors {
         let error = error.with_source_code(source_text.clone());
@@ -28,7 +27,33 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     if !ast_pass.functions.is_empty() {
-        return Err("Found function without comments".into());
+        return Err(format!("Function without comment found in {}", file.display()).into());
+    }
+    Ok(())
+}
+
+fn is_hidden(entry: &walkdir::DirEntry) -> bool {
+    if entry.depth() == 0 {
+        return false;
+    }
+    entry
+        .file_name()
+        .to_str()
+        .map_or(false, |e| e.starts_with("."))
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let allocator = Allocator::default();
+
+    for entry in WalkDir::new("./")
+        .into_iter()
+        .filter_entry(|e| !is_hidden(e))
+    {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_file() && path.extension().map_or(false, |ext| ext == "ts") {
+            check_for_file(path, &allocator)?;
+        }
     }
 
     Ok(())

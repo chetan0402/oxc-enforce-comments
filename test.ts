@@ -1,15 +1,21 @@
 // comment
-function test1(){
+function test1() {
     return
 }
 
 /*
 * comment
 */
-function test2(){
+function test2() {
     return
 }
 
-function test3(){
+// comment
+function test3() {
     return
+}
+
+// Comment
+export function test4() {
+
 }

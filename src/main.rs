@@ -21,6 +21,10 @@ fn check_for_file(file: &Path, allocator: &Allocator) -> Result<(), Box<dyn Erro
     let mut ast_pass = EnforceTsDoc::default();
     ast_pass.visit_program(&program);
 
+    for f in ast_pass.remove {
+        ast_pass.functions.remove(&f);
+    }
+
     let comments = &program.comments;
     for comment in comments {
         ast_pass.functions.remove(&comment.attached_to);
@@ -62,9 +66,16 @@ fn main() -> Result<(), Box<dyn Error>> {
 #[derive(Debug, Default)]
 struct EnforceTsDoc {
     functions: HashSet<u32>,
+    remove: HashSet<u32>,
 }
 
 impl<'a> Visit<'a> for EnforceTsDoc {
+    fn visit_export_named_declaration(&mut self, it: &oxc_ast::ast::ExportNamedDeclaration<'a>) {
+        if let Some(oxc_ast::ast::Declaration::FunctionDeclaration(func)) = &it.declaration {
+            self.remove.insert(func.span.start);
+            self.functions.insert(it.span.start);
+        }
+    }
     fn visit_function(&mut self, it: &oxc_ast::ast::Function<'a>, flags: ScopeFlags) {
         if flags.is_function() {
             self.functions.insert(it.span.start);
